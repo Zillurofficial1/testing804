@@ -1,0 +1,142 @@
+import React, { useEffect, useRef, useState } from "react";
+
+export default function FlappyBirdGame() {
+  const canvasRef = useRef(null);
+  const [running, setRunning] = useState(false);
+  const [score, setScore] = useState(0);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+
+    let bird = { x: 80, y: 150, velocity: 0 };
+    let gravity = 0.5;
+    let lift = -8;
+
+    let pipes = [];
+    let frame = 0;
+    let gameOver = false;
+
+    function reset() {
+      bird = { x: 80, y: 150, velocity: 0 };
+      pipes = [];
+      frame = 0;
+      gameOver = false;
+      setScore(0);
+    }
+
+    function drawBird() {
+      ctx.fillStyle = "yellow";
+      ctx.beginPath();
+      ctx.arc(bird.x, bird.y, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawPipes() {
+      ctx.fillStyle = "green";
+      pipes.forEach((p) => {
+        ctx.fillRect(p.x, 0, 40, p.top);
+        ctx.fillRect(p.x, p.bottom, 40, canvas.height);
+      });
+    }
+
+    function updatePipes() {
+      if (frame % 90 === 0) {
+        let top = Math.random() * 150 + 50;
+        let gap = 120;
+        pipes.push({ x: canvas.width, top, bottom: top + gap, passed: false });
+      }
+
+      pipes.forEach((p) => {
+        p.x -= 2;
+
+        if (!p.passed && p.x + 40 < bird.x) {
+          setScore((s) => s + 1);
+          p.passed = true;
+        }
+
+        if (
+          bird.x > p.x && bird.x < p.x + 40 &&
+          (bird.y < p.top || bird.y > p.bottom)
+        ) {
+          gameOver = true;
+        }
+      });
+
+      pipes = pipes.filter((p) => p.x > -50);
+    }
+
+    function updateBird() {
+      bird.velocity += gravity;
+      bird.y += bird.velocity;
+
+      if (bird.y > canvas.height || bird.y < 0) {
+        gameOver = true;
+      }
+    }
+
+    function loop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (!gameOver && running) {
+        frame++;
+        updateBird();
+        updatePipes();
+      }
+
+      drawBird();
+      drawPipes();
+
+      ctx.fillStyle = "black";
+      ctx.fillText("Score: " + score, 10, 20);
+
+      if (gameOver) {
+        ctx.fillStyle = "red";
+        ctx.fillText("Game Over - Click Restart", 120, 200);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+
+    const handleClick = () => {
+      if (!running) setRunning(true);
+      if (!gameOver) bird.velocity = lift;
+    };
+
+    const handleKey = (e) => {
+      if (e.code === "Space") {
+        if (!running) setRunning(true);
+        if (!gameOver) bird.velocity = lift;
+      }
+    };
+
+    window.addEventListener("keydown", handleKey);
+    canvas.addEventListener("click", handleClick);
+
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+      canvas.removeEventListener("click", handleClick);
+    };
+  }, [running, score]);
+
+  return (
+    <div className="flex flex-col items-center gap-4 p-4">
+      <h1 className="text-xl font-bold">Flappy Bird Mini Game</h1>
+      <canvas
+        ref={canvasRef}
+        width={400}
+        height={500}
+        className="border bg-sky-200"
+      />
+      <p className="text-lg">Score: {score}</p>
+      <button
+        className="px-4 py-2 bg-blue-500 text-white rounded"
+        onClick={() => setRunning(false)}
+      >
+        Stop Game
+      </button>
+    </div>
+  );
+}
